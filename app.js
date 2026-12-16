@@ -195,7 +195,8 @@ function libInfo(name) {
   const g = LIB.guides.find(g => g.keywords.every(k => key.includes(k)));
   if (g) {
     const e = LIB.byId[g.wgerId];
-    r = { images: g.images || e?.images || [], start: g.start, finish: g.finish, description: e?.description, credit: credit(e) };
+    const own = (g.images || []).some(u => !/^https?:/.test(u));   // a picture stored in the app, not from wger
+    r = { images: g.images || e?.images || [], start: g.start, finish: g.finish, description: e?.description, credit: own ? null : credit(e) };
   } else {
     const want = tokens(key); let best = null, score = 0;
     for (const e of LIB.catalog) {
