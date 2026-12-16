@@ -523,7 +523,7 @@ function overviewHTML(w) {
     <div class="nav wrap" style="width:100%"><button class="icon-btn plain" data-act="home" aria-label="Back">${ICON.back}</button><div class="title">${esc(w.name)}</div><span></span></div>
     <div class="ov-head wrap" style="width:100%">
       <div class="stats"><span>Strength</span><span>•</span><span>~${estMinutes(exs)} min</span><span>•</span><span>${exs.length} exercises</span></div>
-      ${w.notes.map(n => `<div class="note">${ICON.flame}<span>${esc(n)}</span></div>`).join('')}
+      ${w.notes.map(n => `<div class="note"><span>${esc(n)}</span></div>`).join('')}
     </div>
     <div class="sheet"><div class="wrap">
       <h3>Exercises overview</h3>
