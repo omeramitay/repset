@@ -1,6 +1,6 @@
 /* Keeps RepSet working offline: the app's own files are saved on install,
    exercise pictures are saved the first time they are shown. */
-const VERSION = 'repset-v2';
+const VERSION = 'repset-v3';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest',
   'data/guides.json', 'data/catalog.json', 'data/Monday.csv', 'data/Thursday.csv',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
@@ -45,7 +45,8 @@ self.addEventListener('fetch', e => {
   }
   // The app itself: network first so updates arrive, saved copy when offline.
   if (url.origin === location.origin) {
-    e.respondWith(fetch(e.request).then(r => {
+    // no-cache: always ask GitHub whether the file changed, so updates show on the next open.
+    e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => {
       const copy = r.clone();
       caches.open(VERSION).then(c => c.put(e.request, copy));
       return r;

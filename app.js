@@ -750,5 +750,8 @@ document.addEventListener('visibilitychange', () => {
   if (S && (!sWorkout() || Date.now() - S.startedAt > 4 * 3600e3)) { S = null; saveS(); }
   render();
   refresh();
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
+  const hadWorker = !!navigator.serviceWorker?.controller; let reloaded = false;
+  // When a new version is installed, load it straight away (not mid-workout).
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadWorker && !reloaded && (!S || S.phase === 'finished')) { reloaded = true; location.reload(); } });
 })();
