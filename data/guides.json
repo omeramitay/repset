@@ -246,8 +246,7 @@
   ],
   "wgerId": 567,
   "images": [
-   "https://wger.de/media/exercise-images/123/dumbbell-shoulder-press-large-1.png",
-   "https://wger.de/media/exercise-images/123/dumbbell-shoulder-press-large-2.png"
+   "images/shoulder-press-dumbbells.png"
   ],
   "start": "Sit on an upright bench, dumbbells at shoulder height, palms facing forward, elbows under the wrists.",
   "finish": "Press the weights overhead until your arms are straight, without arching your back. Lower slowly back to shoulder height."
