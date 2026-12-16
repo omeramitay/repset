@@ -351,7 +351,7 @@ const totalSets = exs => exs.reduce((a, e) => a + e.sets, 0);
 function pic(urls, compact = false) {
   const u = (urls || []).slice(0, 2);
   if (!u.length) return `<div class="pic empty ${compact ? 'compact' : ''}">${ICON.figure}</div>`;
-  const figs = u.map((x, i) => `<figure class="f${i}"><img src="${esc(x)}" alt="" onload="picLoaded(this)">${compact ? '' : `<figcaption>${i ? 'FINISH' : 'START'}</figcaption>`}</figure>`);
+  const figs = u.map((x, i) => `<figure class="f${i}"><div class="im"><img src="${esc(x)}" alt="" onload="picLoaded(this)"></div>${compact ? '' : `<figcaption>${i ? 'FINISH' : 'START'}</figcaption>`}</figure>`);
   return `<div class="pic ${compact ? 'compact' : ''}" data-n="${u.length}">${figs.join('<span class="arrow">→</span>')}</div>`;
 }
 /* Two tall pictures = start and finish side by side; a wide one already shows both. */

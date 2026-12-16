@@ -53,13 +53,15 @@ h1 { font-size: 36px; margin: 4px 0 20px; font-weight: 800; letter-spacing: -.5p
 /* Pictures: one picture as is, or start + finish side by side */
 .pic { background: #fff; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px; overflow: hidden; position: relative; color: var(--muted); }
 .pic.compact { padding: 4px; gap: 2px; }
-.pic figure { margin: 0; flex: 1; height: 100%; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.pic img { max-width: 100%; max-height: 100%; min-height: 0; object-fit: contain; flex: 1; }
+.pic figure { margin: 0; flex: 1; align-self: stretch; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+/* The picture fills its box but never sets the box size (Safari would use the full image height). */
+.pic .im { position: relative; flex: 1; min-height: 0; }
+.pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .pic .f1, .pic .arrow, .pic figcaption { display: none; }
 .pic.pair .f1 { display: flex; }
 .pic.pair:not(.compact) .arrow { display: block; }
 .pic.pair:not(.compact) figcaption { display: block; }
-.pic figcaption { font-size: 10px; font-weight: 800; letter-spacing: 1px; color: var(--muted); margin-top: 4px; }
+.pic figcaption { text-align: center; font-size: 10px; font-weight: 800; letter-spacing: 1px; color: var(--muted); margin-top: 4px; }
 .pic .arrow { color: var(--muted); font-weight: 700; }
 .pic.empty svg { width: 40px; height: 40px; }
 .pic.compact.empty svg { width: 26px; height: 26px; }
