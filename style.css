@@ -37,9 +37,9 @@ svg { display: block; }
 .greet { color: var(--accent); font-size: 12px; font-weight: 700; letter-spacing: 1.5px; margin-top: 18px; }
 h1 { font-size: 36px; margin: 4px 0 20px; font-weight: 800; letter-spacing: -.5px; }
 .card { display: block; width: 100%; text-align: left; background: var(--ink-raised); border-radius: 26px; padding: 18px 16px 16px; margin-bottom: 16px; border: 1px solid rgba(255,255,255,.04); }
-.card .head { display: flex; justify-content: space-between; align-items: center; padding: 0 2px; }
+.card .head { display: flex; justify-content: center; align-items: center; padding: 0 2px; position: relative; }
 .card h2 { margin: 0; font-size: 26px; font-weight: 700; }
-.card .head svg { width: 20px; height: 20px; color: var(--accent); }
+.card .head svg { width: 20px; height: 20px; color: var(--accent); position: absolute; right: 2px; }
 .stats { display: flex; gap: 18px; color: var(--accent); font-weight: 600; font-size: 15px; margin: 12px 8px 14px; flex-wrap: wrap; }
 .stats span { display: flex; align-items: center; gap: 6px; }
 .stats svg { width: 17px; height: 17px; }
@@ -71,7 +71,7 @@ h1 { font-size: 36px; margin: 4px 0 20px; font-weight: 800; letter-spacing: -.5p
 .nav { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; padding: calc(var(--top) + 8px) 16px 8px; }
 .nav .title { text-align: center; font-weight: 700; font-size: 18px; }
 .ov-head { padding: 4px 20px 22px; }
-.ov-head .stats { margin: 6px 0 14px; }
+.ov-head .stats { margin: 6px 0 14px; justify-content: center; }
 .note { display: flex; gap: 10px; background: var(--ink-raised); border-radius: 14px; padding: 12px; font-size: 13px; color: rgba(255,255,255,.85); margin-bottom: 8px; }
 .note svg { width: 16px; height: 16px; color: var(--accent); flex: none; margin-top: 1px; }
 .sheet { background: var(--card); color: var(--ink); border-radius: 28px 28px 0 0; flex: 1; padding: 22px 18px calc(var(--bottom) + 110px); }

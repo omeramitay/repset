@@ -508,7 +508,7 @@ function homeHTML() {
       const exs = resolvedWorkout(w);
       return `<button class="card" data-act="open" data-w="${i}">
         <div class="head"><h2>${esc(w.name)}</h2>${ICON.chevron}</div>
-        <div class="stats"><span>${ICON.dumbbell}${exs.length} exercises</span><span>${ICON.clock}~${estMinutes(exs)} min</span><span>${totalSets(exs)} sets</span></div>
+        <div class="stats" style="justify-content:center"><span>${ICON.dumbbell}${exs.length} exercises</span><span>${totalSets(exs)} sets</span></div>
         <div class="thumbs">${exs.slice(0, 4).map(e => pic(e.images, true)).join('')}</div>
       </button>`;
     }).join('')}
@@ -523,7 +523,7 @@ function overviewHTML(w) {
   return `<div class="overview">
     <div class="nav wrap" style="width:100%"><button class="icon-btn plain" data-act="home" aria-label="Back">${ICON.back}</button><div class="title">${esc(w.name)}</div><span></span></div>
     <div class="ov-head wrap" style="width:100%">
-      <div class="stats"><span>Strength</span><span>•</span><span>~${estMinutes(exs)} min</span><span>•</span><span>${exs.length} exercises</span></div>
+      <div class="stats"><span>Strength</span><span>•</span><span>${exs.length} exercises</span></div>
       ${w.notes.map(n => `<div class="note"><span>${esc(n)}</span></div>`).join('')}
     </div>
     <div class="sheet"><div class="wrap">
