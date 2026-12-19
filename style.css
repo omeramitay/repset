@@ -217,3 +217,14 @@ details p { font-size: 14px; color: #555; -webkit-user-select: text; user-select
 .fstats div { background: var(--ink-raised); border-radius: 18px; padding: 14px 4px; }
 .fstats b { display: block; font-size: 26px; }
 .fstats span { color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: 1px; }
+
+/* Up next: tap to open it big, with the option switch, while resting */
+.upnext { width: 100%; color: inherit; cursor: pointer; }
+.upnext .ut { flex: 1; min-width: 0; }
+.upnext .opt { display: block; color: var(--accent); font-size: 13px; font-weight: 600; margin-top: 2px; }
+.upnext > svg { width: 22px; height: 22px; flex: none; color: var(--muted); }
+.upnext:active { transform: scale(.98); }
+.modal .mrest { display: flex; align-items: center; justify-content: center; gap: 10px; background: var(--ink); color: #fff; border-radius: 999px; padding: 8px 16px; margin: 0 auto 12px; width: fit-content; }
+.modal .mrest span { display: flex; align-items: center; gap: 6px; font-size: 14px; color: #ccc; }
+.modal .mrest svg { width: 16px; height: 16px; }
+.modal .mrest b { font-size: 20px; color: var(--accent); }

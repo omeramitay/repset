@@ -436,6 +436,7 @@ function adjustRest(sec) {
 function endRest() {
   if (S.next) { S.ex++; S.set = 0; } else S.set++;
   S.phase = 'working'; saveS(); window.scrollTo(0, 0); render();
+  if (modal?.live) renderModal();   // the enlarged next-exercise sheet shows "Go!"
 }
 function skipExercise() {
   const cur = sCur();
@@ -461,6 +462,7 @@ function tick() {
   if (S.phase !== 'holding' && S.phase !== 'resting') return;
   const left = remaining();
   const rv = $('#remain'); if (rv) rv.textContent = clock(left);
+  const mv = $('#mremain'); if (mv) mv.textContent = clock(left);
   const ring = $('#ring'); if (ring) ring.style.strokeDashoffset = String(ring.dataset.len * (1 - left / S.total));
   if (left <= 3 && left > 0 && left !== lastBeep) { lastBeep = left; beep(660, 120); }
   if (left === 0) {
@@ -617,7 +619,7 @@ function restHTML() {
         <circle id="ring" class="fg" cx="135" cy="135" r="120" stroke-width="14" fill="none" stroke-linecap="round" stroke-dasharray="${len}" data-len="${len}" style="stroke-dashoffset:${len * (1 - left / S.total)}"/></svg>
         <div class="val"><b id="remain" class="num">${clock(left)}</b><span>of ${duration(S.total)}</span></div></div>
       <div class="rest-btns"><button data-act="rest" data-s="-15">−15s</button><button class="skip" data-act="primary">Skip rest</button><button data-act="rest" data-s="15">+15s</button></div>
-      ${up ? `<div class="upnext">${pic(up.images, true)}<div><div class="label">UP NEXT</div><b>${esc(up.name)}</b><span>${S.next ? volumeLabel(up) : `Set ${S.set + 2} of ${e.sets}`}</span></div></div>` : ''}
+      ${up ? `<button class="upnext" data-act="upnext" aria-label="Show next exercise">${pic(up.images, true)}<div class="ut"><div class="label">UP NEXT</div><b>${esc(up.name)}</b><span>${S.next ? volumeLabel(up) : `Set ${S.set + 2} of ${e.sets}`}</span>${S.next && sWorkout().exercises[S.ex + 1].variants.length ? `<span class="opt">${esc(up.optionLabel)} · tap to change</span>` : ''}</div>${ICON.chevron}</button>` : ''}
     </div>
   </div>`;
 }
@@ -649,8 +651,10 @@ function detailHTML() {
     <button class="step" data-act="dadj" data-f="${f}" ${canLower ? '' : 'disabled'} aria-label="Less ${title}">${ICON.minus}</button>
     <span class="pv num">${esc(value)}</span>
     <button class="step" data-act="dadj" data-f="${f}" data-d="1" aria-label="More ${title}">${ICON.plus}</button></div>`;
+  const resting = modal.live && S && S.phase === 'resting';
   return `<div class="modal detail">
     <div class="mhead"><span></span><div class="t">${esc(e.name)}</div><button class="done" data-act="close">Done</button></div>
+    ${modal.live ? `<div class="mrest">${resting ? `<span>${ICON.timer}Rest</span><b id="mremain" class="num">${clock(remaining())}</b>` : '<span>Rest is over</span><b>Go!</b>'}</div>` : ''}
     ${segHTML(b, false)}
     ${pic(e.images)}
     <div class="plan"><div class="ph"><span class="label">YOUR PLAN</span>${isAdjusted(b, w.name) ? '<button class="reset" data-act="reset">Reset to sheet</button>' : ''}</div>
@@ -698,6 +702,7 @@ document.addEventListener('click', e => {
     case 'home': go({ v: 'home' }); break;
     case 'resume': unlockAudio(); keepAwake(true); go({ v: 'session', w: store.workouts.indexOf(sWorkout()) }); break;
     case 'detail': openModal({ m: 'detail', w: +d.w, i: +d.i }); break;
+    case 'upnext': openModal({ m: 'detail', w: store.workouts.indexOf(sWorkout()), i: S.next ? S.ex + 1 : S.ex, live: true }); break;
     case 'start': startSession(store.workouts[+d.w].name); view.w = +d.w; break;
     case 'close': closeModal(); break;
     case 'backdrop': if (e.target === el) closeModal(); break;
@@ -708,7 +713,8 @@ document.addEventListener('click', e => {
     }
     case 'dadj': {
       const w = store.workouts[modal.w];
-      change(d.f, d.d ? 1 : -1, w.exercises[modal.i], w.name); renderModal(); break;
+      const minSets = modal.live && S && modal.i === S.ex ? S.set + 2 : 1;   // can't drop sets you've already done
+      change(d.f, d.d ? 1 : -1, w.exercises[modal.i], w.name, minSets); renderModal(); if (modal.live) render(); break;
     }
     case 'reset': { const w = store.workouts[modal.w]; resetAdjust(w.exercises[modal.i], w.name); renderModal(); break; }
     case 'adj': change(d.f, d.d ? 1 : -1, sBase(), S.w, S.set + 1); saveS(); render(); break;
