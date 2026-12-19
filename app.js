@@ -463,7 +463,7 @@ function tick() {
   const left = remaining();
   const rv = $('#remain'); if (rv) rv.textContent = clock(left);
   const mv = $('#mremain'); if (mv) mv.textContent = clock(left);
-  const ring = $('#ring'); if (ring) ring.style.strokeDashoffset = String(ring.dataset.len * (1 - left / S.total));
+  drawRing();
   if (left <= 3 && left > 0 && left !== lastBeep) { lastBeep = left; beep(660, 120); }
   if (left === 0) {
     beep(988, 260, 2);
@@ -471,6 +471,14 @@ function tick() {
   }
 }
 setInterval(tick, 250);
+/* The rest ring drains smoothly: redrawn every screen frame from the exact time left, not whole seconds. */
+function drawRing() {
+  const ring = $('#ring');
+  if (!ring || !S || (S.phase !== 'resting' && S.phase !== 'holding')) return;
+  const exact = Math.max(0, (S.end - Date.now()) / 1000);
+  ring.style.strokeDashoffset = String(ring.dataset.len * (1 - exact / S.total));
+}
+(function frame() { drawRing(); requestAnimationFrame(frame); })();
 
 /* ---------- Navigation ---------- */
 let view = { v: 'home' };
@@ -616,7 +624,7 @@ function restHTML() {
     <div class="rest">
       <div class="label">${S.next ? 'REST BEFORE NEXT EXERCISE' : 'REST BETWEEN SETS'}</div>
       <div class="ring"><svg viewBox="0 0 270 270"><circle class="bg" cx="135" cy="135" r="120" stroke-width="14" fill="none"/>
-        <circle id="ring" class="fg" cx="135" cy="135" r="120" stroke-width="14" fill="none" stroke-linecap="round" stroke-dasharray="${len}" data-len="${len}" style="stroke-dashoffset:${len * (1 - left / S.total)}"/></svg>
+        <circle id="ring" class="fg" cx="135" cy="135" r="120" stroke-width="14" fill="none" stroke-linecap="round" stroke-dasharray="${len}" data-len="${len}" style="stroke-dashoffset:${len * (1 - Math.max(0, (S.end - Date.now()) / 1000) / S.total)}"/></svg>
         <div class="val"><b id="remain" class="num">${clock(left)}</b><span>of ${duration(S.total)}</span></div></div>
       <div class="rest-btns"><button data-act="rest" data-s="-15">−15s</button><button class="skip" data-act="primary">Skip rest</button><button data-act="rest" data-s="15">+15s</button></div>
       ${up ? `<button class="upnext" data-act="upnext" aria-label="Show next exercise">${pic(up.images, true)}<div class="ut"><div class="label">UP NEXT</div><b>${esc(up.name)}</b><span>${S.next ? volumeLabel(up) : `Set ${S.set + 2} of ${e.sets}`}</span>${S.next && sWorkout().exercises[S.ex + 1].variants.length ? `<span class="opt">${esc(up.optionLabel)} · tap to change</span>` : ''}</div>${ICON.chevron}</button>` : ''}

@@ -194,7 +194,7 @@ details p { font-size: 14px; color: #555; -webkit-user-select: text; user-select
 .ring { position: relative; width: 270px; height: 270px; margin: 26px auto 10px; }
 .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
 .ring .bg { stroke: var(--ink-raised); }
-.ring .fg { stroke: var(--accent); transition: stroke-dashoffset .25s linear; }
+.ring .fg { stroke: var(--accent); transition: none; }
 .ring .val { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .ring .val b { font-size: 68px; font-weight: 700; }
 .ring .val span { color: var(--muted); font-size: 16px; }
