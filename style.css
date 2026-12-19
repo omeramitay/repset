@@ -228,3 +228,22 @@ details p { font-size: 14px; color: #555; -webkit-user-select: text; user-select
 .modal .mrest span { display: flex; align-items: center; gap: 6px; font-size: 14px; color: #ccc; }
 .modal .mrest svg { width: 16px; height: 16px; }
 .modal .mrest b { font-size: 20px; color: var(--accent); }
+
+/* All exercises during a workout */
+.s-right { display: flex; gap: 4px; justify-self: end; }
+.s-top { grid-template-columns: 92px 1fr 92px; }
+.modal.list .xlist { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.xrow { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; color: inherit; background: #2c2c2e; border-radius: 16px; padding: 10px; border: 2px solid transparent; }
+.xrow:active { transform: scale(.985); }
+.xrow.now { border-color: var(--accent); }
+.xrow.fin { opacity: .55; }
+.xrow .pic { width: 64px; height: 48px; border-radius: 10px; flex: none; }
+.xrow .xi { flex: 1; min-width: 0; }
+.xrow .xi b { display: block; font-size: 16px; }
+.xrow .xi span { color: #9a9a9f; font-size: 13px; }
+.xrow .st { flex: none; min-width: 34px; height: 28px; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; padding: 0 8px; }
+.xrow .st.n { color: #9a9a9f; }
+.xrow .st.now { background: var(--accent); color: var(--ink); }
+.xrow .st.part { background: #3a3a3c; color: #fff; }
+.xrow .st.ok { color: var(--accent); }
+.xrow .st.ok svg { width: 20px; height: 20px; }

@@ -60,6 +60,7 @@ const ICON = {
   plus: I('<path d="M12 5v14M5 12h14"/>', 'stroke-width="3"'),
   check: I('<path d="m5 12 5 5 9-10"/>', 'stroke-width="3"'),
   trophy: I('<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>'),
+  list: I('<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/>'),
   figure: I('<circle cx="12" cy="4.5" r="2"/><path d="M5 9h14M12 9v6l-3 6M12 15l3 6"/>', 'stroke-width="1.6"'),
 };
 
@@ -398,14 +399,29 @@ let menuOpen = false, lastBeep = -1;
 const sWorkout = () => store.workouts.find(w => w.name === S?.w);
 const sBase = () => sWorkout().exercises[S.ex];
 const sCur = () => effective(sBase(), S.w);
-const sNext = () => { const w = sWorkout(); return S.ex + 1 < w.exercises.length ? effective(w.exercises[S.ex + 1], S.w) : null; };
+/* Sets finished per exercise, so you can do them in any order. */
+const doneSets = i => (S.log || {})[i] || 0;
+const isDone = i => doneSets(i) >= effective(sWorkout().exercises[i], S.w).sets;
+/* The next exercise not finished yet: the ones after this first, then any you skipped past. */
+function nextIndex() {
+  const n = sWorkout().exercises.length;
+  for (let k = 1; k < n; k++) { const i = (S.ex + k) % n; if (!isDone(i)) return i; }
+  return null;
+}
+const sNext = () => { const i = nextIndex(); return i === null ? null : effective(sWorkout().exercises[i], S.w); };
+function jumpTo(i) {
+  if (i === S.ex && S.phase === 'working') return;
+  if (isDone(i)) { S.done -= doneSets(i); S.log[i] = 0; }   // redo a finished exercise from set 1
+  S.ex = i; S.set = doneSets(i); S.phase = 'working'; S.next = false;
+  saveS(); window.scrollTo(0, 0); render();
+}
 const sTotal = () => totalSets(resolvedWorkout(sWorkout()));
 const remaining = () => Math.max(0, Math.ceil((S.end - Date.now()) / 1000));
 const saveS = () => LS.set('activeSession', S && S.phase !== 'finished' ? S : null);
 
 function startSession(name) {
   unlockAudio();
-  S = { w: name, ex: 0, set: 0, done: 0, phase: 'working', end: 0, total: 0, next: false, startedAt: Date.now(), finishedAt: null };
+  S = { w: name, ex: 0, set: 0, done: 0, log: {}, phase: 'working', end: 0, total: 0, next: false, startedAt: Date.now(), finishedAt: null };
   saveS(); keepAwake(true); go({ v: 'session' });
 }
 function primary() {
@@ -419,7 +435,7 @@ function primary() {
 }
 function completeSet() {
   const cur = sCur();
-  S.done++;
+  S.done++; S.log = S.log || {}; S.log[S.ex] = doneSets(S.ex) + 1;
   if (S.set < cur.sets - 1) startRest(cur.rest, false);
   else if (sNext()) startRest(cur.restAfter, true);
   else finish();
@@ -434,20 +450,20 @@ function adjustRest(sec) {
   saveS(); tick();
 }
 function endRest() {
-  if (S.next) { S.ex++; S.set = 0; } else S.set++;
+  if (S.next) { const i = nextIndex(); if (i === null) { finish(); return; } S.ex = i; S.set = doneSets(i); } else S.set++;
   S.phase = 'working'; saveS(); window.scrollTo(0, 0); render();
-  if (modal?.live) renderModal();   // the enlarged next-exercise sheet shows "Go!"
+  if (modal?.live || modal?.m === 'list') renderModal();   // open sheets show the rest is over
 }
 function skipExercise() {
   const cur = sCur();
-  S.done += Math.max(0, cur.sets - S.set - (S.phase === 'working' ? 0 : 1));
-  if (sNext()) { S.ex++; S.set = 0; S.phase = 'working'; saveS(); window.scrollTo(0, 0); render(); } else finish();
+  S.done += Math.max(0, cur.sets - doneSets(S.ex));
+  S.log = S.log || {}; S.log[S.ex] = cur.sets;
+  const i = nextIndex();
+  if (i !== null) { S.ex = i; S.set = doneSets(i); S.phase = 'working'; saveS(); window.scrollTo(0, 0); render(); } else finish();
 }
 function previousExercise() {
   if (S.ex === 0) return;
-  S.ex--; S.set = 0; S.phase = 'working';
-  S.done = sWorkout().exercises.slice(0, S.ex).reduce((a, b) => a + effective(b, S.w).sets, 0);
-  saveS(); window.scrollTo(0, 0); render();
+  jumpTo(S.ex - 1);
 }
 function finish() {
   S.phase = 'finished'; S.finishedAt = Date.now();
@@ -611,7 +627,8 @@ function topHTML(total) {
   return `<div class="s-top">
       <button class="icon-btn plain" data-act="end" aria-label="End workout">${ICON.x}</button>
       <div class="clock num"><span id="elapsed">0:00</span><small>elapsed</small></div>
-      <button class="icon-btn plain" data-act="menu" aria-label="More">${ICON.more}</button>
+      <div class="s-right"><button class="icon-btn plain" data-act="list" aria-label="All exercises">${ICON.list}</button>
+      <button class="icon-btn plain" data-act="menu" aria-label="More">${ICON.more}</button></div>
     </div>
     ${menuOpen ? `<div class="menu"><button data-act="prev" ${S.ex === 0 ? 'disabled' : ''}>Previous exercise</button><button data-act="skip">Skip exercise</button></div>` : ''}
     <div class="progress"><div style="width:${Math.round(100 * S.done / Math.max(total, 1))}%"></div></div>`;
@@ -627,7 +644,7 @@ function restHTML() {
         <circle id="ring" class="fg" cx="135" cy="135" r="120" stroke-width="14" fill="none" stroke-linecap="round" stroke-dasharray="${len}" data-len="${len}" style="stroke-dashoffset:${len * (1 - Math.max(0, (S.end - Date.now()) / 1000) / S.total)}"/></svg>
         <div class="val"><b id="remain" class="num">${clock(left)}</b><span>of ${duration(S.total)}</span></div></div>
       <div class="rest-btns"><button data-act="rest" data-s="-15">−15s</button><button class="skip" data-act="primary">Skip rest</button><button data-act="rest" data-s="15">+15s</button></div>
-      ${up ? `<button class="upnext" data-act="upnext" aria-label="Show next exercise">${pic(up.images, true)}<div class="ut"><div class="label">UP NEXT</div><b>${esc(up.name)}</b><span>${S.next ? volumeLabel(up) : `Set ${S.set + 2} of ${e.sets}`}</span>${S.next && sWorkout().exercises[S.ex + 1].variants.length ? `<span class="opt">${esc(up.optionLabel)} · tap to change</span>` : ''}</div>${ICON.chevron}</button>` : ''}
+      ${up ? `<button class="upnext" data-act="upnext" aria-label="Show next exercise">${pic(up.images, true)}<div class="ut"><div class="label">UP NEXT</div><b>${esc(up.name)}</b><span>${S.next ? volumeLabel(up) : `Set ${S.set + 2} of ${e.sets}`}</span>${S.next && sWorkout().exercises[nextIndex()].variants.length ? `<span class="opt">${esc(up.optionLabel)} · tap to change</span>` : ''}</div>${ICON.chevron}</button>` : ''}
     </div>
   </div>`;
 }
@@ -638,7 +655,7 @@ function finishedHTML() {
     <h2>Workout complete</h2>
     <p>${esc(w.name)} · ${dateTime(S.finishedAt)}</p>
     <div class="fstats"><div><b class="num">${clock((S.finishedAt - S.startedAt) / 1000)}</b><span>TIME</span></div>
-      <div><b>${S.done}</b><span>SETS</span></div><div><b>${S.ex + 1}</b><span>EXERCISES</span></div></div>
+      <div><b>${S.done}</b><span>SETS</span></div><div><b>${Object.values(S.log || {}).filter(n => n > 0).length || S.ex + 1}</b><span>EXERCISES</span></div></div>
     <button class="primary accent" data-act="endDone">Done</button>
   </div>`;
 }
@@ -650,7 +667,7 @@ function renderModal() {
   document.body.style.overflow = 'hidden';
   const old = box.querySelector('.modal');
   const keep = old?.scrollTop || 0;
-  box.innerHTML = `<div class="backdrop ${old ? 'still' : ''}" data-act="backdrop">${modal.m === 'settings' ? settingsHTML() : detailHTML()}</div>`;
+  box.innerHTML = `<div class="backdrop ${old ? 'still' : ''}" data-act="backdrop">${modal.m === 'settings' ? settingsHTML() : modal.m === 'list' ? listHTML() : detailHTML()}</div>`;
   const m = box.querySelector('.modal'); if (m) m.scrollTop = keep;
 }
 function detailHTML() {
@@ -675,6 +692,25 @@ function detailHTML() {
     ${e.notes ? `<p>${esc(e.notes)}</p>` : ''}
     ${e.description ? `<details><summary>More details</summary><p>${esc(e.description)}</p></details>` : ''}
     ${e.credit ? `<div class="credit">${esc(e.credit)}</div>` : ''}
+  </div>`;
+}
+/* The whole day's exercises during a workout: see where you are, tap one to go to it. */
+function listHTML() {
+  if (!S || !sWorkout()) return '';
+  const w = sWorkout(), resting = S.phase === 'resting', upIdx = resting && S.next ? nextIndex() : null;
+  return `<div class="modal darkmode list">
+    <div class="mhead"><span></span><div class="t">${esc(w.name)}</div><button class="done" data-act="close">Back</button></div>
+    ${resting ? `<div class="mrest"><span>${ICON.timer}Rest</span><b id="mremain" class="num">${clock(remaining())}</b></div>` : ''}
+    <div class="xlist">${w.exercises.map((b, i) => {
+      const e = effective(b, S.w), d = Math.min(doneSets(i), e.sets), fin = d >= e.sets;
+      const now = upIdx !== null ? i === upIdx : i === S.ex;
+      const status = fin ? `<span class="st ok">${ICON.check}</span>` : now ? `<span class="st now">${upIdx !== null ? 'NEXT' : 'NOW'}</span>` : d ? `<span class="st part">${d}/${e.sets}</span>` : `<span class="st n">${i + 1}</span>`;
+      return `<button class="xrow ${now ? 'now' : ''} ${fin ? 'fin' : ''}" data-act="jump" data-i="${i}">
+        ${pic(e.images, true)}
+        <div class="xi"><b>${esc(e.name)}</b><span>${volumeLabel(e)}${weightLabel(e) ? ' · ' + esc(weightLabel(e)) : ''}</span></div>
+        ${status}</button>`;
+    }).join('')}</div>
+    <div class="foot">Tap an exercise to go to it. Your workout and timers keep running.</div>
   </div>`;
 }
 function settingsHTML() {
@@ -710,7 +746,7 @@ document.addEventListener('click', e => {
     case 'home': go({ v: 'home' }); break;
     case 'resume': unlockAudio(); keepAwake(true); go({ v: 'session', w: store.workouts.indexOf(sWorkout()) }); break;
     case 'detail': openModal({ m: 'detail', w: +d.w, i: +d.i }); break;
-    case 'upnext': openModal({ m: 'detail', w: store.workouts.indexOf(sWorkout()), i: S.next ? S.ex + 1 : S.ex, live: true }); break;
+    case 'upnext': openModal({ m: 'detail', w: store.workouts.indexOf(sWorkout()), i: S.next ? nextIndex() : S.ex, live: true }); break;
     case 'start': startSession(store.workouts[+d.w].name); view.w = +d.w; break;
     case 'close': closeModal(); break;
     case 'backdrop': if (e.target === el) closeModal(); break;
@@ -728,6 +764,8 @@ document.addEventListener('click', e => {
     case 'adj': change(d.f, d.d ? 1 : -1, sBase(), S.w, S.set + 1); saveS(); render(); break;
     case 'primary': primary(); break;
     case 'rest': adjustRest(+d.s); break;
+    case 'list': menuOpen = false; openModal({ m: 'list' }); break;
+    case 'jump': { const i = +d.i; modal = null; renderModal(); jumpTo(i); break; }
     case 'menu': menuOpen = !menuOpen; render(); break;
     case 'prev': menuOpen = false; previousExercise(); break;
     case 'skip': menuOpen = false; skipExercise(); break;
