@@ -44,6 +44,8 @@ const ICON = {
   refresh: I('<path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/>'),
   chevron: I('<path d="m9 6 6 6-6 6"/>'),
   back: I('<path d="m15 6-6 6 6 6"/>'),
+  up: I('<path d="m6 15 6-6 6 6"/>'),
+  down: I('<path d="m6 9 6 6 6-6"/>'),
   updown: I('<path d="m7 9 5-5 5 5M7 15l5 5 5-5"/>'),
   dumbbell: I('<path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/>'),
   clock: I('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
@@ -402,11 +404,38 @@ const sCur = () => effective(sBase(), S.w);
 /* Sets finished per exercise, so you can do them in any order. */
 const doneSets = i => (S.log || {})[i] || 0;
 const isDone = i => doneSets(i) >= effective(sWorkout().exercises[i], S.w).sets;
+/* Today's order: exercise numbers from the plan, in the order you'll do them. It lives in the
+   session only, so the next workout starts in the plan's own order again. */
+function sOrder() {
+  const n = sWorkout().exercises.length;
+  const o = (S.order || []).filter(i => i < n);
+  for (let i = 0; i < n; i++) if (!o.includes(i)) o.push(i);   // the sheet may have changed mid-workout
+  return o;
+}
 /* The next exercise not finished yet: the ones after this first, then any you skipped past. */
 function nextIndex() {
-  const n = sWorkout().exercises.length;
-  for (let k = 1; k < n; k++) { const i = (S.ex + k) % n; if (!isDone(i)) return i; }
+  const o = sOrder(), n = o.length, at = o.indexOf(S.ex);
+  for (let k = 1; k < n; k++) { const i = o[(at + k) % n]; if (!isDone(i)) return i; }
   return null;
+}
+/* Finished exercises and the one you're in the middle of keep their place. */
+const canMove = i => !isDone(i) && !(i === S.ex && (S.phase !== 'working' || doneSets(i) > 0));
+/* The exercise that i would trade places with: the nearest movable one above (-1) or below (1). */
+function swapWith(i, dir) {
+  if (!canMove(i)) return null;
+  const o = sOrder();
+  for (let p = o.indexOf(i) + dir; p >= 0 && p < o.length; p += dir) if (canMove(o[p])) return o[p];
+  return null;
+}
+function moveExercise(i, dir) {
+  const j = swapWith(i, dir);
+  if (j === null) return;
+  const o = sOrder(), a = o.indexOf(i), b = o.indexOf(j);
+  const at = o.indexOf(S.ex);
+  o[a] = j; o[b] = i; S.order = o;
+  // The current exercise hasn't been started and was moved later: do the one that took its place.
+  if (canMove(S.ex) && o.indexOf(S.ex) > at) { S.ex = o[at]; S.set = doneSets(S.ex); }
+  saveS();
 }
 const sNext = () => { const i = nextIndex(); return i === null ? null : effective(sWorkout().exercises[i], S.w); };
 function jumpTo(i) {
@@ -462,8 +491,8 @@ function skipExercise() {
   if (i !== null) { S.ex = i; S.set = doneSets(i); S.phase = 'working'; saveS(); window.scrollTo(0, 0); render(); } else finish();
 }
 function previousExercise() {
-  if (S.ex === 0) return;
-  jumpTo(S.ex - 1);
+  const o = sOrder(), at = o.indexOf(S.ex);
+  if (at > 0) jumpTo(o[at - 1]);
 }
 function finish() {
   S.phase = 'finished'; S.finishedAt = Date.now();
@@ -607,7 +636,7 @@ function sessionHTML() {
   return `<div class="session wrap">
     ${topHTML(total)}
     ${pic(e.images)}
-    <div class="kicker">EXERCISE ${S.ex + 1} OF ${w.exercises.length}</div>
+    <div class="kicker">EXERCISE ${sOrder().indexOf(S.ex) + 1} OF ${w.exercises.length}</div>
     <h2 class="s-name">${esc(e.name)}</h2>
     ${segHTML(b, true)}
     <div class="counters">
@@ -630,7 +659,7 @@ function topHTML(total) {
       <div class="s-right"><button class="icon-btn plain" data-act="list" aria-label="All exercises">${ICON.list}</button>
       <button class="icon-btn plain" data-act="menu" aria-label="More">${ICON.more}</button></div>
     </div>
-    ${menuOpen ? `<div class="menu"><button data-act="prev" ${S.ex === 0 ? 'disabled' : ''}>Previous exercise</button><button data-act="skip">Skip exercise</button></div>` : ''}
+    ${menuOpen ? `<div class="menu"><button data-act="prev" ${sOrder()[0] === S.ex ? 'disabled' : ''}>Previous exercise</button><button data-act="skip">Skip exercise</button></div>` : ''}
     <div class="progress"><div style="width:${Math.round(100 * S.done / Math.max(total, 1))}%"></div></div>`;
 }
 function restHTML() {
@@ -694,23 +723,26 @@ function detailHTML() {
     ${e.credit ? `<div class="credit">${esc(e.credit)}</div>` : ''}
   </div>`;
 }
-/* The whole day's exercises during a workout: see where you are, tap one to go to it. */
+/* The whole day's exercises during a workout: see where you are, tap one to go to it,
+   or move it up or down for this workout only. */
 function listHTML() {
   if (!S || !sWorkout()) return '';
   const w = sWorkout(), resting = S.phase === 'resting', upIdx = resting && S.next ? nextIndex() : null;
   return `<div class="modal darkmode list">
     <div class="mhead"><span></span><div class="t">${esc(w.name)}</div><button class="done" data-act="close">Back</button></div>
     ${resting ? `<div class="mrest"><span>${ICON.timer}Rest</span><b id="mremain" class="num">${clock(remaining())}</b></div>` : ''}
-    <div class="xlist">${w.exercises.map((b, i) => {
-      const e = effective(b, S.w), d = Math.min(doneSets(i), e.sets), fin = d >= e.sets;
+    <div class="xlist">${sOrder().map((i, pos) => {
+      const e = effective(w.exercises[i], S.w), d = Math.min(doneSets(i), e.sets), fin = d >= e.sets;
       const now = upIdx !== null ? i === upIdx : i === S.ex;
-      const status = fin ? `<span class="st ok">${ICON.check}</span>` : now ? `<span class="st now">${upIdx !== null ? 'NEXT' : 'NOW'}</span>` : d ? `<span class="st part">${d}/${e.sets}</span>` : `<span class="st n">${i + 1}</span>`;
-      return `<button class="xrow ${now ? 'now' : ''} ${fin ? 'fin' : ''}" data-act="jump" data-i="${i}">
+      const status = fin ? `<span class="st ok">${ICON.check}</span>` : now ? `<span class="st now">${upIdx !== null ? 'NEXT' : 'NOW'}</span>` : d ? `<span class="st part">${d}/${e.sets}</span>` : `<span class="st n">${pos + 1}</span>`;
+      const arrow = (dir, icon, text) => `<button data-act="move" data-i="${i}" data-dir="${dir}" ${swapWith(i, dir) === null ? 'disabled' : ''} aria-label="Move ${esc(e.name)} ${text}">${icon}</button>`;
+      return `<div class="xrow ${now ? 'now' : ''} ${fin ? 'fin' : ''}"><button class="xgo" data-act="jump" data-i="${i}">
         ${pic(e.images, true)}
         <div class="xi"><b>${esc(e.name)}</b><span>${volumeLabel(e)}${weightLabel(e) ? ' · ' + esc(weightLabel(e)) : ''}</span></div>
-        ${status}</button>`;
+        ${status}</button>
+        ${canMove(i) ? `<div class="xmove">${arrow(-1, ICON.up, 'up')}${arrow(1, ICON.down, 'down')}</div>` : ''}</div>`;
     }).join('')}</div>
-    <div class="foot">Tap an exercise to go to it. Your workout and timers keep running.</div>
+    <div class="foot">Tap an exercise to go to it. Use the arrows to change the order for this workout only. Your workout and timers keep running.</div>
   </div>`;
 }
 function settingsHTML() {
@@ -766,6 +798,7 @@ document.addEventListener('click', e => {
     case 'rest': adjustRest(+d.s); break;
     case 'list': menuOpen = false; openModal({ m: 'list' }); break;
     case 'jump': { const i = +d.i; modal = null; renderModal(); jumpTo(i); break; }
+    case 'move': moveExercise(+d.i, +d.dir); renderModal(); render(); break;
     case 'menu': menuOpen = !menuOpen; render(); break;
     case 'prev': menuOpen = false; previousExercise(); break;
     case 'skip': menuOpen = false; skipExercise(); break;
