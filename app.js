@@ -4,7 +4,9 @@
 
 const DEFAULT_LINK = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSR9WsawUszpup2YR1TVVHph-JjRCz7H8PijSHo3G_G5k662-zjdGwSiEJeKP1pznK-ylUCSEYwoCSw/pubhtml';
 const BUILT_IN = ['Monday', 'Thursday'];
-const ACCENTS = { lime: '#B8D94A', mint: '#5FE2B8', sky: '#62C2FF', violet: '#B89DFF', pink: '#FF8AC8', coral: '#FF7D6E', orange: '#FFA940', gold: '#FED94A' };
+/* Weight-plate colors: each has a darker rim, and a timer ring that stands out against it. */
+const ACCENTS = { red: ['#C41F30', '#8F1220', '#2F6BFF'], blue: ['#1D4FD7', '#12348F', '#FFD21F'], green: ['#1B7A43', '#0F512B', '#2F6BFF'], purple: ['#6B3FC4', '#472788', '#FFD21F'] };
+const accentKey = () => { const k = LS.get('accent', 'red'); return ACCENTS[k] ? k : 'red'; };
 
 /* ---------- Small helpers ---------- */
 const LS = {
@@ -367,8 +369,8 @@ window.picLoaded = img => {
 
 /* ---------- Accent color ---------- */
 function applyAccent() {
-  const c = ACCENTS[LS.get('accent', 'lime')] || ACCENTS.lime;
-  document.documentElement.style.setProperty('--accent', c);
+  const [c, rim, ring] = ACCENTS[accentKey()], st = document.documentElement.style;
+  st.setProperty('--accent', c); st.setProperty('--rim', rim); st.setProperty('--ring', ring);
 }
 
 /* ---------- Sound and keeping the screen on ---------- */
@@ -541,7 +543,9 @@ function render() {
   if (view.v === 'session' && S && sWorkout()) app.innerHTML = sessionHTML();
   else if (view.v === 'overview' && store.workouts[view.w]) app.innerHTML = overviewHTML(store.workouts[view.w]);
   else { view = { v: 'home' }; app.innerHTML = homeHTML(); }
-  document.body.style.background = view.v === 'overview' ? 'linear-gradient(var(--ink) 50%, #fff 50%)' : 'var(--ink)';
+  // Dark behind the status bar, light below; resting and finished are black all the way down.
+  const dark = view.v === 'session' && S && (S.phase === 'resting' || S.phase === 'finished');
+  document.body.style.background = dark ? 'var(--ink)' : 'linear-gradient(var(--ink) 50%, var(--paper) 50%) fixed';
   tick();
 }
 
@@ -551,19 +555,19 @@ function homeHTML() {
     : store.updatedAt ? `From your Google Sheet · updated ${dateTime(store.updatedAt)}`
     : 'Built-in plan · connect your Google Sheet in Settings';
   return `<div class="home wrap">
-    <div class="bar">
+    <header><div class="bar">
       <button class="icon-btn" data-act="refresh" aria-label="Reload sheet">${ICON.refresh}</button>
       <button class="icon-btn" data-act="settings" aria-label="Settings">${ICON.gear}</button>
     </div>
-    <div class="greet">${greeting().toUpperCase()}</div>
-    <h1>Your workouts</h1>
+    <div class="greet">${greeting()}</div>
+    <h1>Your workouts</h1></header>
     ${resume ? `<button class="banner" data-act="resume">${ICON.play}<span>Continue ${esc(S.w)} workout</span></button>` : ''}
     ${store.error ? `<div class="error">${esc(store.error)}</div>` : ''}
     ${store.workouts.map((w, i) => {
       const exs = resolvedWorkout(w);
       return `<button class="card" data-act="open" data-w="${i}">
         <div class="head"><h2>${esc(w.name)}</h2>${ICON.chevron}</div>
-        <div class="stats" style="justify-content:center"><span>${ICON.dumbbell}${exs.length} exercises</span><span>${totalSets(exs)} sets</span></div>
+        <div class="stats"><span>${ICON.dumbbell}${exs.length} exercises</span><span>${totalSets(exs)} sets</span></div>
         <div class="thumbs">${exs.slice(0, 4).map(e => pic(e.images, true)).join('')}</div>
       </button>`;
     }).join('')}
@@ -608,48 +612,51 @@ function rowHTML(b, wname, wi, i) {
     <div class="idx">${i + 1}</div>
   </div>`;
 }
-function segHTML(b, dark) {
+function segHTML(b) {
   if (!b.variants.length) return '';
   const cur = Math.min(choices()[b.name] ?? 0, b.variants.length - 1);
-  return `<div class="seg ${dark ? 'dark' : ''}">${b.variants.map((v, i) =>
+  return `<div class="seg">${b.variants.map((v, i) =>
     `<button class="${i === cur ? 'on' : ''}" data-act="variant" data-name="${esc(b.name)}" data-i="${i}">${esc(v.optionLabel)}</button>`).join('')}</div>`;
 }
 function cuesHTML(e) {
-  const items = [['START', e.start], ['FINISH', e.finish]].filter(x => x[1]);
+  const items = [['Start', e.start], ['Finish', e.finish]].filter(x => x[1]);
   if (!items.length) return '';
   return `<div class="cues">${items.map(([t, c], i) => `<div class="cue"><div class="n">${i + 1}</div><div><div class="ct">${t}</div><p>${esc(c)}</p></div></div>`).join('')}</div>`;
 }
 
+/* The weight plate. With a timer it gets a ring that shrinks as the time runs out. */
+function plateHTML(big, small, timed) {
+  const len = 2 * Math.PI * 157, size = big.length > 5 ? 'xs' : big.length > 3 ? 'sm' : '';
+  const ring = timed ? `<circle class="bg" cx="170" cy="170" r="157"/><circle id="ring" class="fg" cx="170" cy="170" r="157" stroke-dasharray="${len}" data-len="${len}" style="stroke-dashoffset:${len * (1 - Math.max(0, (S.end - Date.now()) / 1000) / S.total)}"/>` : '';
+  return `<div class="plate ${timed ? 'timed' : ''}"><svg viewBox="${timed ? '0 0 340 340' : '34 34 272 272'}" aria-hidden="true">${ring}
+      <circle class="rim" cx="170" cy="170" r="136"/><circle class="face" cx="170" cy="170" r="126"/><circle class="groove" cx="170" cy="170" r="112"/></svg>
+    <div class="val"><b class="num ${size}" ${timed ? 'id="remain"' : ''}>${esc(big)}</b>${small ? `<span>${esc(small)}</span>` : ''}</div></div>`;
+}
 function sessionHTML() {
   if (S.phase === 'finished') return finishedHTML();
   if (S.phase === 'resting') return restHTML();
-  const w = sWorkout(), b = sBase(), e = sCur(), total = sTotal();
+  const w = sWorkout(), b = sBase(), e = sCur();
   const holding = S.phase === 'holding';
-  const minus = (f, ok) => `<button class="step" data-act="adj" data-f="${f}" ${ok ? '' : 'disabled'} aria-label="Less">${ICON.minus}</button>`;
-  const plus = f => `<button class="step" data-act="adj" data-f="${f}" data-d="1" aria-label="More">${ICON.plus}</button>`;
-  const counter = (t, v, sfx, pm, hl) => `<div class="counter ${hl ? 'hl' : ''}"><div class="ct">${t}</div><div class="cv num">${v}<small>${sfx}</small></div>${pm ? `<div class="pm">${pm}</div>` : ''}</div>`;
-  const second = holding ? counter('HOLD', `<span id="remain">${clock(remaining())}</span>`, '', '', true)
-    : e.hold != null ? counter('HOLD', clock(e.hold), '', minus('hold', e.hold > 5) + plus('hold'))
-    : counter('REPS', e.reps ?? 0, '', minus('reps', (e.reps ?? 0) > 1) + plus('reps'));
-  const kg = firstNumber(e.weight) ?? 0;
-  const label = holding ? 'Done' : e.hold != null ? `Start hold – set ${S.set + 1} of ${e.sets}` : `Done – set ${S.set + 1} of ${e.sets}`;
+  const kg = firstNumber(e.weight) ?? 0, plain = /^\d+(\.\d+)?$/.test(trim(e.weight));
+  const label = holding ? 'Done' : e.hold != null ? `Start set ${S.set + 1}` : `Done, set ${S.set + 1}`;
+  const plate = holding ? plateHTML(clock(remaining()), '', true)
+    : `<button class="round" data-act="adj" data-f="weight" ${kg > 0 ? '' : 'disabled'} aria-label="Less weight">${ICON.minus}</button>
+      ${plain ? plateHTML(clean(parseFloat(e.weight)), 'kg') : plateHTML(trim(e.weight) || 'Bodyweight', '')}
+      <button class="round" data-act="adj" data-f="weight" data-d="1" aria-label="More weight">${ICON.plus}</button>`;
   return `<div class="session wrap">
-    ${topHTML(total)}
-    ${pic(e.images)}
-    <div class="kicker">EXERCISE ${sOrder().indexOf(S.ex) + 1} OF ${w.exercises.length}</div>
-    <h2 class="s-name">${esc(e.name)}</h2>
-    ${segHTML(b, true)}
-    <div class="counters">
-      ${counter('SET', S.set + 1, `/${e.sets}`, minus('sets', e.sets > S.set + 1) + plus('sets'))}
-      ${second}
-      ${counter('REST', clock(e.rest), '', minus('rest', e.rest > 0) + plus('rest'))}
+    <div class="s-head">${topHTML(sTotal())}
+      <div class="kicker">Exercise ${sOrder().indexOf(S.ex) + 1} of ${w.exercises.length}</div>
+      <div class="s-title"><h2 class="s-name">${esc(e.name)}</h2><div class="s-set">Set ${S.set + 1} of ${e.sets}</div></div>
     </div>
-    <div class="dots">${Array.from({ length: e.sets }, (_, i) => `<div class="${i < S.set ? 'done' : i === S.set ? 'now' : ''}"></div>`).join('')}</div>
-    <div class="weight">${ICON.scale}<div class="wv"><span class="label">WEIGHT</span><b>${esc(weightLabel(e) || 'Bodyweight')}</b></div>
-      <button class="step" data-act="adj" data-f="weight" ${kg > 0 ? '' : 'disabled'} aria-label="Less weight">${ICON.minus}</button>
-      <button class="step" data-act="adj" data-f="weight" data-d="1" aria-label="More weight">${ICON.plus}</button></div>
-    ${cuesHTML(e)}
-    <div class="action"><div class="wrap"><button class="primary accent" data-act="primary">${holding ? ICON.check : e.hold != null ? ICON.play : ICON.check}${label}</button></div></div>
+    ${pic(e.images)}
+    <div class="s-body">
+      ${segHTML(b)}
+      <div class="lift">${plate}</div>
+      ${cuesHTML(e)}
+    </div>
+    <div class="action"><div class="wrap">
+      <button class="tile ${e.hold != null ? 'hold' : ''}" data-act="plan" aria-label="Change sets, reps and rest"><b class="num">${e.hold != null ? clock(e.hold) : e.reps ?? 0}</b><span>${e.hold != null ? 'hold' : 'reps'}</span>${ICON.updown}</button>
+      <button class="primary accent" data-act="primary">${e.hold != null && !holding ? ICON.play : ICON.check}${label}</button></div></div>
   </div>`;
 }
 function topHTML(total) {
@@ -664,27 +671,26 @@ function topHTML(total) {
 }
 function restHTML() {
   const e = sCur(), up = S.next ? sNext() : e;
-  const len = 2 * Math.PI * 120, left = remaining();
-  return `<div class="session wrap">
-    ${topHTML(sTotal())}
+  return `<div class="session dark wrap">
+    <div class="s-head">${topHTML(sTotal())}
+      <div class="kicker">${S.next ? 'Before the next exercise' : 'Between sets'}</div>
+      <div class="s-title"><h2>Rest</h2><div class="s-set">of ${duration(S.total)}</div></div>
+    </div>
     <div class="rest">
-      <div class="label">${S.next ? 'REST BEFORE NEXT EXERCISE' : 'REST BETWEEN SETS'}</div>
-      <div class="ring"><svg viewBox="0 0 270 270"><circle class="bg" cx="135" cy="135" r="120" stroke-width="14" fill="none"/>
-        <circle id="ring" class="fg" cx="135" cy="135" r="120" stroke-width="14" fill="none" stroke-linecap="round" stroke-dasharray="${len}" data-len="${len}" style="stroke-dashoffset:${len * (1 - Math.max(0, (S.end - Date.now()) / 1000) / S.total)}"/></svg>
-        <div class="val"><b id="remain" class="num">${clock(left)}</b><span>of ${duration(S.total)}</span></div></div>
+      ${plateHTML(clock(remaining()), '', true)}
       <div class="rest-btns"><button data-act="rest" data-s="-15">−15s</button><button class="skip" data-act="primary">Skip rest</button><button data-act="rest" data-s="15">+15s</button></div>
-      ${up ? `<button class="upnext" data-act="upnext" aria-label="Show next exercise">${pic(up.images, true)}<div class="ut"><div class="label">UP NEXT</div><b>${esc(up.name)}</b><span>${S.next ? volumeLabel(up) : `Set ${S.set + 2} of ${e.sets}`}</span>${S.next && sWorkout().exercises[nextIndex()].variants.length ? `<span class="opt">${esc(up.optionLabel)} · tap to change</span>` : ''}</div>${ICON.chevron}</button>` : ''}
+      ${up ? `<button class="upnext" data-act="upnext" aria-label="Show next exercise">${pic(up.images, true)}<div class="ut"><div class="label">Up next</div><b>${esc(up.name)}</b><span>${S.next ? `${volumeLabel(up)}${weightLabel(up) ? ' · ' + esc(weightLabel(up)) : ''}` : `Set ${S.set + 2} of ${e.sets}`}</span>${S.next && sWorkout().exercises[nextIndex()].variants.length ? `<span class="opt">${esc(up.optionLabel)} · tap to change</span>` : ''}</div>${ICON.chevron}</button>` : ''}
     </div>
   </div>`;
 }
 function finishedHTML() {
   const w = sWorkout();
-  return `<div class="session wrap finished">
+  return `<div class="session dark wrap finished">
     <div class="trophy">${ICON.trophy}</div>
     <h2>Workout complete</h2>
     <p>${esc(w.name)} · ${dateTime(S.finishedAt)}</p>
-    <div class="fstats"><div><b class="num">${clock((S.finishedAt - S.startedAt) / 1000)}</b><span>TIME</span></div>
-      <div><b>${S.done}</b><span>SETS</span></div><div><b>${Object.values(S.log || {}).filter(n => n > 0).length || S.ex + 1}</b><span>EXERCISES</span></div></div>
+    <div class="fstats"><div><b class="num">${clock((S.finishedAt - S.startedAt) / 1000)}</b><span>Time</span></div>
+      <div><b>${S.done}</b><span>Sets</span></div><div><b>${Object.values(S.log || {}).filter(n => n > 0).length || S.ex + 1}</b><span>Exercises</span></div></div>
     <button class="primary accent" data-act="endDone">Done</button>
   </div>`;
 }
@@ -708,10 +714,10 @@ function detailHTML() {
   const resting = modal.live && S && S.phase === 'resting';
   return `<div class="modal detail">
     <div class="mhead"><span></span><div class="t">${esc(e.name)}</div><button class="done" data-act="close">Done</button></div>
-    ${modal.live ? `<div class="mrest">${resting ? `<span>${ICON.timer}Rest</span><b id="mremain" class="num">${clock(remaining())}</b>` : '<span>Rest is over</span><b>Go!</b>'}</div>` : ''}
-    ${segHTML(b, false)}
+    ${modal.live && !modal.edit ? `<div class="mrest">${resting ? `<span>${ICON.timer}Rest</span><b id="mremain" class="num">${clock(remaining())}</b>` : '<span>Rest is over</span><b>Go!</b>'}</div>` : ''}
+    ${segHTML(b)}
     ${pic(e.images)}
-    <div class="plan"><div class="ph"><span class="label">YOUR PLAN</span>${isAdjusted(b, w.name) ? '<button class="reset" data-act="reset">Reset to sheet</button>' : ''}</div>
+    <div class="plan"><div class="ph"><span class="label">Your plan</span>${isAdjusted(b, w.name) ? '<button class="reset" data-act="reset">Reset to sheet</button>' : ''}</div>
       ${row(ICON.sets, 'Sets', String(e.sets), 'sets', e.sets > 1)}
       ${e.hold != null ? row(ICON.stopwatch, 'Hold', duration(e.hold), 'hold', e.hold > 5) : row(ICON.repeat, 'Reps', String(e.reps ?? 0), 'reps', (e.reps ?? 0) > 1)}
       ${row(ICON.scale, 'Weight', weightLabel(e) || 'Bodyweight', 'weight', (firstNumber(e.weight) ?? 0) > 0)}
@@ -746,7 +752,7 @@ function listHTML() {
   </div>`;
 }
 function settingsHTML() {
-  const link = sheetLink(), acc = LS.get('accent', 'lime');
+  const link = sheetLink(), acc = accentKey();
   const steps = ['Open your plan in Google Sheets.', 'File > Share > Publish to web. Choose “Entire document”, then Publish.', 'Copy the link it shows, paste it above and tap Load my sheet.'];
   return `<div class="modal darkmode">
     <div class="mhead"><span></span><div class="t">Settings</div><button class="done" data-act="close">Done</button></div>
@@ -755,7 +761,7 @@ function settingsHTML() {
       <button class="line" data-act="load" ${store.loading ? 'disabled' : ''}>${store.loading ? 'Loading…' : 'Load my sheet'}</button></div>
     ${store.error ? `<div class="foot err">${esc(store.error)}</div>` : store.updatedAt ? `<div class="foot">Loaded ${store.workouts.length} workouts · ${dateTime(store.updatedAt)}. The app reloads the sheet each time it opens and keeps the last copy for offline use.</div>` : ''}
     <div class="gtitle">App color</div>
-    <div class="group"><div class="swatches">${Object.entries(ACCENTS).map(([k, c]) =>
+    <div class="group"><div class="swatches">${Object.entries(ACCENTS).map(([k, [c]]) =>
       `<button class="swatch ${k === acc ? 'on' : ''}" data-act="accent" data-k="${k}" aria-label="${capFirst(k)}"><span class="dot" style="background:${c}">${k === acc ? ICON.check : ''}</span>${capFirst(k)}</button>`).join('')}</div></div>
     <div class="gtitle">How to connect</div>
     <div class="group">${steps.map((s, i) => `<div class="hstep"><span class="n">${i + 1}</span><span>${s}</span></div>`).join('')}</div>
@@ -779,6 +785,7 @@ document.addEventListener('click', e => {
     case 'resume': unlockAudio(); keepAwake(true); go({ v: 'session', w: store.workouts.indexOf(sWorkout()) }); break;
     case 'detail': openModal({ m: 'detail', w: +d.w, i: +d.i }); break;
     case 'upnext': openModal({ m: 'detail', w: store.workouts.indexOf(sWorkout()), i: S.next ? nextIndex() : S.ex, live: true }); break;
+    case 'plan': openModal({ m: 'detail', w: store.workouts.indexOf(sWorkout()), i: S.ex, live: true, edit: true }); break;
     case 'start': startSession(store.workouts[+d.w].name); view.w = +d.w; break;
     case 'close': closeModal(); break;
     case 'backdrop': if (e.target === el) closeModal(); break;
@@ -789,7 +796,7 @@ document.addEventListener('click', e => {
     }
     case 'dadj': {
       const w = store.workouts[modal.w];
-      const minSets = modal.live && S && modal.i === S.ex ? S.set + 2 : 1;   // can't drop sets you've already done
+      const minSets = modal.live && S && modal.i === S.ex ? S.set + (S.phase === 'resting' ? 2 : 1) : 1;   // can't drop sets you've already done
       change(d.f, d.d ? 1 : -1, w.exercises[modal.i], w.name, minSets); renderModal(); if (modal.live) render(); break;
     }
     case 'reset': { const w = store.workouts[modal.w]; resetAdjust(w.exercises[modal.i], w.name); renderModal(); break; }
