@@ -357,15 +357,17 @@ const totalSets = exs => exs.reduce((a, e) => a + e.sets, 0);
 function pic(urls, compact = false) {
   const u = (urls || []).slice(0, 2);
   if (!u.length) return `<div class="pic empty ${compact ? 'compact' : ''}">${ICON.figure}</div>`;
-  const figs = u.map((x, i) => `<figure class="f${i}"><div class="im"><img src="${esc(x)}" alt="" onload="picLoaded(this)"></div>${compact ? '' : `<figcaption>${i ? 'FINISH' : 'START'}</figcaption>`}</figure>`);
+  const figs = u.map((x, i) => `<figure class="f${i}"><div class="im"><img src="${esc(x)}" alt=""></div>${compact ? '' : `<figcaption>${i ? 'FINISH' : 'START'}</figcaption>`}</figure>`);
   return `<div class="pic ${compact ? 'compact' : ''}" data-n="${u.length}">${figs.join('<span class="arrow">→</span>')}</div>`;
 }
 /* Two tall pictures = start and finish side by side; a wide one already shows both. */
-window.picLoaded = img => {
+function picLoaded(img) {
   if (!img.closest('.f0')) return;
   const box = img.closest('.pic');
   if (box.dataset.n === '2' && img.naturalWidth / img.naturalHeight < 1.4) box.classList.add('pair');
-};
+}
+// Image load events don't bubble, so listen in the capture phase. (The security policy blocks inline onload.)
+document.addEventListener('load', e => { if (e.target instanceof HTMLImageElement && e.target.closest('.pic')) picLoaded(e.target); }, true);
 
 /* ---------- Accent color ---------- */
 function applyAccent() {

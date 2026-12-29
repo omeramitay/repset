@@ -1,6 +1,6 @@
 /* Keeps RepSet working offline: the app's own files are saved on install,
    exercise pictures are saved the first time they are shown. */
-const VERSION = 'repset-v15';
+const VERSION = 'repset-v16';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest',
   'data/guides.json', 'data/catalog.json', 'data/Monday.csv', 'data/Thursday.csv',
   'fonts/barlow-condensed-600.woff2', 'fonts/barlow-condensed-700.woff2', 'fonts/barlow-condensed-800.woff2', 'icons/icon-180.png', 'images/face-pull.jpg', 'images/chest-fly-dumbbells.png', 'images/shoulder-press-dumbbells.png', 'images/plank.webp', 'images/biceps-curl-standing.jpg', 'icons/icon-192.png', 'icons/icon-512.png'];
